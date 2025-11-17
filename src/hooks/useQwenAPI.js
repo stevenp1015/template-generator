@@ -10,13 +10,18 @@ export const useQwenAPI = () => {
 
     setIsLoading(true);
     try {
+      // Check if API key is configured
+      const apiKey = import.meta.env.VITE_OPENROUTER_API_KEY;
+      if (!apiKey) {
+        throw new Error("API key not configured. Please add VITE_OPENROUTER_API_KEY to your .env file");
+      }
+
       const response = await fetch(
         "https://openrouter.ai/api/v1/chat/completions",
         {
           method: "POST",
           headers: {
-            Authorization:
-              "Bearer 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",
+            Authorization: `Bearer ${apiKey}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify({

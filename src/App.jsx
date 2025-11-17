@@ -7,12 +7,17 @@ import {
   Type,
   Shapes,
   RefreshCw,
+  Sparkles,
+  Save,
+  FolderOpen,
 } from "lucide-react";
 import { debounce } from "lodash-es";
 
 // Import components and hooks
 import { TemplatePreview } from "./components/TemplatePreview";
 import { ColorPicker } from "./components/ColorPicker";
+import { ExportModal } from "./components/ExportModal";
+import { TemplatePresetsModal } from "./components/TemplatePresetsModal";
 import { useQwenAPI } from "./hooks/useQwenAPI";
 import { useTemplateGenerator } from "./hooks/useTemplateGenerator";
 import { useTemplatePersistence } from "./hooks/useTemplatePersistence";
@@ -45,6 +50,10 @@ const App = () => {
   // Add a new state for the save dialog
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [templateName, setTemplateName] = useState("");
+
+  // New modal states
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [showPresetsModal, setShowPresetsModal] = useState(false);
 
   // Add a function to handle saving templates
   const handleSaveTemplate = useCallback(() => {
@@ -153,72 +162,56 @@ const App = () => {
     }));
   }, [aiSuggestions, setStyleOptions]);
 
-  // Export function
-  const handleExport = useCallback(() => {
-    if (!template) return;
+  // Handle preset selection
+  const handlePresetSelection = useCallback((presetOptions) => {
+    setStyleOptions((prev) => ({
+      ...presetOptions,
+      seed: Math.random(), // New seed for variation
+    }));
+  }, [setStyleOptions]);
 
-    // Export function
-    if (!template) return;
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Ctrl/Cmd + S to save
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+        e.preventDefault();
+        setShowSaveDialog(true);
+      }
+      // Ctrl/Cmd + E to export
+      if ((e.ctrlKey || e.metaKey) && e.key === 'e') {
+        e.preventDefault();
+        setShowExportModal(true);
+      }
+      // Ctrl/Cmd + R to regenerate
+      if ((e.ctrlKey || e.metaKey) && e.key === 'r') {
+        e.preventDefault();
+        generateTemplate();
+      }
+      // Ctrl/Cmd + Shift + R to randomize
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'R') {
+        e.preventDefault();
+        randomizeAll();
+      }
+      // Ctrl/Cmd + P to open presets
+      if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+        e.preventDefault();
+        setShowPresetsModal(true);
+      }
+    };
 
-    // Import html2canvas and jsPDF dynamically
-    import("html2canvas").then((html2canvasModule) => {
-      const html2canvas = html2canvasModule.default;
-      import("jspdf").then((jsPDFModule) => {
-        const { jsPDF } = jsPDFModule;
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [generateTemplate, randomizeAll]);
 
-        // Show loading indicator
-        const templateElement = document.querySelector(".template-preview");
-        if (!templateElement) return;
-
-        html2canvas(templateElement, {
-          scale: 2, // Higher scale for better quality
-          useCORS: true,
-          logging: false,
-          backgroundColor: null,
-        }).then((canvas) => {
-          const imgData = canvas.toDataURL("image/png");
-
-          // Create PDF with A4 dimensions
-          const pdf = new jsPDF({
-            orientation: "portrait",
-            unit: "mm",
-            format: "a4",
-          });
-
-          const pdfWidth = pdf.internal.pageSize.getWidth();
-          const pdfHeight = pdf.internal.pageSize.getHeight();
-
-          // Calculate aspect ratio to fit the template in the PDF
-          const canvasWidth = canvas.width;
-          const canvasHeight = canvas.height;
-          const ratio = Math.min(
-            pdfWidth / canvasWidth,
-            pdfHeight / canvasHeight
-          );
-
-          const scaledWidth = canvasWidth * ratio;
-          const scaledHeight = canvasHeight * ratio;
-
-          // Center the image on the page
-          const offsetX = (pdfWidth - scaledWidth) / 2;
-          const offsetY = (pdfHeight - scaledHeight) / 2;
-
-          pdf.addImage(
-            imgData,
-            "PNG",
-            offsetX,
-            offsetY,
-            scaledWidth,
-            scaledHeight
-          );
-
-          // Generate a filename based on template style and timestamp
-          const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-          pdf.save(`template-${styleOptions.style}-${timestamp}.pdf`);
-        });
-      });
-    });
-  }, [template, styleOptions?.style]);
+  // Keyboard shortcuts help text
+  const keyboardShortcuts = [
+    { key: 'Ctrl/Cmd + P', action: 'Quick Start (Presets)' },
+    { key: 'Ctrl/Cmd + S', action: 'Save Template' },
+    { key: 'Ctrl/Cmd + E', action: 'Export Template' },
+    { key: 'Ctrl/Cmd + R', action: 'Regenerate' },
+    { key: 'Ctrl/Cmd + Shift + R', action: 'Randomize All' },
+  ];
 
   // Effect to apply suggestions when they change
   useEffect(() => {
@@ -229,13 +222,38 @@ const App = () => {
 
   return (
     <div className="max-w-6xl mx-auto p-4">
-      <div className="text-center mb-6">
-        <h1 className="text-3xl font-bold mb-2">
+      {/* Header */}
+      <div className="text-center mb-8">
+        <h1 className="text-4xl font-bold mb-3 bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
           Algorithmic Template Generator
         </h1>
-        <p className="text-gray-600">
-          Creates professional document templates using design principles
+        <p className="text-gray-600 text-lg mb-4">
+          Creates professional document templates using scientifically-proven design principles
         </p>
+        {/* Quick Actions */}
+        <div className="flex justify-center gap-3 flex-wrap">
+          <button
+            onClick={() => setShowPresetsModal(true)}
+            className="flex items-center gap-2 bg-gradient-to-r from-purple-500 to-pink-500 text-white px-4 py-2 rounded-lg hover:from-purple-600 hover:to-pink-600 transition-all shadow-md hover:shadow-lg"
+            title="Browse template presets (Ctrl/Cmd + P)"
+          >
+            <Sparkles className="w-4 h-4" /> Quick Start
+          </button>
+          <button
+            onClick={() => setShowSaveDialog(true)}
+            className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-all shadow-md hover:shadow-lg"
+            title="Save template (Ctrl/Cmd + S)"
+          >
+            <Save className="w-4 h-4" /> Save
+          </button>
+          <button
+            onClick={() => setShowExportModal(true)}
+            className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-all shadow-md hover:shadow-lg"
+            title="Export template (Ctrl/Cmd + E)"
+          >
+            <Download className="w-4 h-4" /> Export
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -361,8 +379,28 @@ const App = () => {
             </button>
           </div>
 
+          {/* Keyboard Shortcuts Help */}
+          <div className="border-t pt-4 mt-2">
+            <details className="group">
+              <summary className="cursor-pointer font-medium text-gray-700 hover:text-blue-600 transition-colors flex items-center justify-between">
+                <span>⌨️ Keyboard Shortcuts</span>
+                <span className="text-xs text-gray-500 group-open:rotate-180 transition-transform">▼</span>
+              </summary>
+              <div className="mt-3 space-y-2 text-sm">
+                {keyboardShortcuts.map((shortcut, i) => (
+                  <div key={i} className="flex justify-between items-center p-2 bg-gray-50 rounded">
+                    <span className="text-gray-600">{shortcut.action}</span>
+                    <kbd className="px-2 py-1 bg-white border border-gray-300 rounded text-xs font-mono">
+                      {shortcut.key}
+                    </kbd>
+                  </div>
+                ))}
+              </div>
+            </details>
+          </div>
+
           {/* AI Integration */}
-          <div className="border-t pt-6 mt-2">
+          <div className="border-t pt-6 mt-4">
             <h3 className="text-lg font-medium mb-3">AI Design Suggestions</h3>
             <div className="mb-4">
               <textarea
@@ -649,11 +687,12 @@ const App = () => {
                 </div>
             )}
 
-            {/* Export Button */}
+            {/* Export Button - Now uses modal */}
             <div className="mt-6">
               <button
-                  className="flex items-center justify-center gap-2 bg-blue-600 text-white p-2 rounded-md hover:bg-blue-700 transition-colors w-full"
-                  onClick={handleExport}
+                  className="flex items-center justify-center gap-2 bg-blue-600 text-white p-3 rounded-lg hover:bg-blue-700 transition-all shadow-md hover:shadow-lg w-full font-medium"
+                  onClick={() => setShowExportModal(true)}
+                  title="Export template (Ctrl/Cmd + E)"
               >
                 <Download className="w-5 h-5" /> Export Template
               </button>
@@ -716,7 +755,32 @@ const App = () => {
             </div>
           </div>
         </div>
-      </div>)
+      </div>
+
+      {/* New Modals */}
+      <ExportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        styleOptions={styleOptions}
+      />
+
+      <TemplatePresetsModal
+        isOpen={showPresetsModal}
+        onClose={() => setShowPresetsModal(false)}
+        onSelectPreset={handlePresetSelection}
+      />
+
+      {/* Footer */}
+      <footer className="mt-12 text-center py-6 border-t border-gray-200">
+        <p className="text-gray-600 text-sm">
+          Built with ❤️ using React and science-based design principles
+        </p>
+        <p className="text-gray-500 text-xs mt-2">
+          v1.0.0 | Open Source | MIT License
+        </p>
+      </footer>
+    </div>
+  );
 };
 
 export default App;

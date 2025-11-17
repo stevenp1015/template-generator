@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './animations.css'
 import App from './App.jsx'
 import React from 'react'
 // Add this to the top of your index.js file
